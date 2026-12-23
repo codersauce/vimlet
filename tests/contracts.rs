@@ -776,6 +776,27 @@ fn a_carriage_return_inside_a_line_is_ordinary_text() {
 }
 
 #[test]
+fn a_leading_carriage_return_is_not_indentation() {
+    for (text, keys, expected, cursor) in [
+        // Keeping it as indentation would join it to the line feed as a CRLF.
+        ("\ra\n\r", "cc!<Esc>", "!\n\r", 0),
+        ("\ra\nb", "S!<Esc>", "!\nb", 0),
+        ("\ra\nb", "Vc!<Esc>", "!\nb", 0),
+        ("\ra", "cc!<Esc>", "!", 0),
+        ("  \ra\nb", "cc!<Esc>", "  !\nb", 2),
+        ("\ra\nb", "I!<Esc>", "!\ra\nb", 0),
+        ("  a\r\nb", "cc!<Esc>", "  !\r\nb", 2),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+}
+
+#[test]
 fn linewise_put_leaves_the_cursor_on_the_first_nonblank() {
     for (text, keys, expected, cursor) in [
         ("  one\ntwo", "yyp", "  one\n  one\ntwo", 8),

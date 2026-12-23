@@ -2445,5 +2445,20 @@
     "name": "repeat a visual toggle",
     "text": "ab cd ef",
     "keys": "vl~w."
+  },
+  {
+    "name": "change a line that starts with a carriage return",
+    "text": "\ra\n\r",
+    "keys": "cc!<Esc>"
+  },
+  {
+    "name": "change an indented line with a carriage return",
+    "text": "  \ra\nb",
+    "keys": "cc!<Esc>"
+  },
+  {
+    "name": "insert before a leading carriage return",
+    "text": "\ra\nb",
+    "keys": "I!<Esc>"
   }
 ]
