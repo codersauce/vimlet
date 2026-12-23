@@ -74,11 +74,7 @@ impl MotionResolver<'_> {
             }
             if initial != 0 {
                 let before_spaces = end;
-                while end < self.text.len_bytes()
-                    && self
-                        .head(end)
-                        .is_some_and(|c| c.is_whitespace() && c != '\n' && c != '\r')
-                {
+                while self.whitespace_at(end) && !self.at_visible_line_end(end) {
                     end = self.next(end);
                 }
                 if end == before_spaces {
@@ -89,14 +85,14 @@ impl MotionResolver<'_> {
             }
         } else {
             for index in 0..count.max(1) {
-                if index > 0 && matches!(self.head(end), Some('\n' | '\r')) {
+                if index > 0 && self.at_visible_line_end(end) {
                     while end < self.text.len_bytes() && self.kind(end, big) == 0 {
                         end = self.next(end);
                     }
                 }
                 let kind = self.kind(end, big);
                 while end < self.text.len_bytes() && self.kind(end, big) == kind {
-                    if matches!(self.head(end), Some('\n' | '\r')) {
+                    if self.at_visible_line_end(end) {
                         break;
                     }
                     end = self.next(end);
@@ -236,7 +232,7 @@ impl MotionResolver<'_> {
             self.text
                 .slice(line, self.text.line_end(line))
                 .chars()
-                .all(char::is_whitespace)
+                .all(|c| c.is_whitespace() && c != '\r')
         };
         let mut first = self.text.line_start(self.cursor);
         let kind = blank(first);
@@ -285,7 +281,7 @@ impl MotionResolver<'_> {
         let mut start = 0;
         while start < len {
             if (start == 0 || self.text.byte_at(start - 1) == Some(b'\n'))
-                && matches!(self.head(start), Some('\n' | '\r'))
+                && self.at_visible_line_end(start)
             {
                 let mut end = self.text.next_line(start);
                 while end < len && self.text.line_end(end) == end {
@@ -310,7 +306,7 @@ impl MotionResolver<'_> {
             while end < len {
                 if end > start
                     && (end == 0 || self.text.byte_at(end - 1) == Some(b'\n'))
-                    && matches!(self.head(end), Some('\n' | '\r'))
+                    && self.at_visible_line_end(end)
                 {
                     break;
                 }
@@ -319,8 +315,8 @@ impl MotionResolver<'_> {
                     while matches!(self.head(candidate), Some(')' | ']' | '"' | '\'')) {
                         candidate = self.next(candidate);
                     }
-                    if candidate == len || self.head(candidate).is_some_and(char::is_whitespace) {
-                        end = if matches!(self.head(candidate), Some('\n' | '\r')) {
+                    if candidate == len || self.whitespace_at(candidate) {
+                        end = if self.at_visible_line_end(candidate) {
                             self.next(candidate)
                         } else {
                             candidate
@@ -339,9 +335,9 @@ impl MotionResolver<'_> {
                 kind: SentenceKind::Text,
             });
             start = end;
-            while start < len && self.head(start).is_some_and(char::is_whitespace) {
+            while start < len && self.whitespace_at(start) {
                 if (start == 0 || self.text.byte_at(start - 1) == Some(b'\n'))
-                    && matches!(self.head(start), Some('\n' | '\r'))
+                    && self.at_visible_line_end(start)
                 {
                     break;
                 }

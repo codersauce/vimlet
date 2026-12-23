@@ -745,3 +745,32 @@ fn a_carriage_return_at_the_end_of_the_document_is_text() {
         );
     }
 }
+
+#[test]
+fn a_carriage_return_inside_a_line_is_ordinary_text() {
+    for (text, keys, expected, cursor) in [
+        ("a\rbc", "l", "a\rbc", 1),
+        ("a\rbc", "ll", "a\rbc", 2),
+        ("a\rbc", "$hh", "a\rbc", 1),
+        ("a\rbc", "$3h", "a\rbc", 0),
+        ("a\rbc", "d2l", "bc", 0),
+        ("a\rbc", "w", "a\rbc", 1),
+        ("a\rbc", "daw", "\rbc", 0),
+        ("a\rbc", "v$rx", "xxxx", 0),
+        ("\rbc", "$^", "\rbc", 0),
+        ("one.\rtwo. three", ")", "one.\rtwo. three", 10),
+        // A CRLF stays one line ending, also after another carriage return.
+        ("a\r\nbc", "ll", "a\r\nbc", 0),
+        ("a\r\r\nbc", "ll", "a\r\r\nbc", 1),
+        ("a\r\nbc", "vjrx", "x\r\nxc", 0),
+        ("a\r\n\r\nbc", "w", "a\r\n\r\nbc", 3),
+        ("one.\r\ntwo.", ")", "one.\r\ntwo.", 6),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+}

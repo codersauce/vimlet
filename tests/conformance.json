@@ -2295,5 +2295,50 @@
     "name": "delete a final carriage return",
     "text": "ab\r",
     "keys": "$x"
+  },
+  {
+    "name": "right onto a carriage return",
+    "text": "a\rbc",
+    "keys": "l"
+  },
+  {
+    "name": "right past a carriage return",
+    "text": "a\rbc",
+    "keys": "ll"
+  },
+  {
+    "name": "left past a carriage return",
+    "text": "a\rbc",
+    "keys": "$3h"
+  },
+  {
+    "name": "delete right through a carriage return",
+    "text": "a\rbc",
+    "keys": "d2l"
+  },
+  {
+    "name": "word stops at a carriage return",
+    "text": "a\rbc",
+    "keys": "w"
+  },
+  {
+    "name": "around word before a carriage return",
+    "text": "a\rbc",
+    "keys": "daw"
+  },
+  {
+    "name": "visual replace a carriage return",
+    "text": "a\rbc",
+    "keys": "v$rx"
+  },
+  {
+    "name": "first nonblank is a carriage return",
+    "text": "\rbc",
+    "keys": "$^"
+  },
+  {
+    "name": "sentence continues after a carriage return",
+    "text": "one.\rtwo. three",
+    "keys": ")"
   }
 ]

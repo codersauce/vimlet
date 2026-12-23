@@ -101,7 +101,7 @@ impl Session {
                         let mut text = String::new();
                         let mut p = r.start.0;
                         while p < r.end.0 {
-                            if matches!(resolver.head(p), Some('\n' | '\r')) {
+                            if resolver.at_visible_line_end(p) {
                                 text.push_str(&view.text.slice(p, resolver.next(p)));
                             } else {
                                 text.push(c);
