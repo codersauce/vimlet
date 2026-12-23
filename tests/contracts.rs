@@ -667,3 +667,31 @@ fn dot_replays_a_host_insert_edit_in_the_same_insertion() {
     }
     panic!("dot ended before the host edit");
 }
+
+#[test]
+fn linewise_put_after_an_unterminated_line_keeps_every_character() {
+    // Hosts can store a linewise register without a final line ending.
+    for (text, register, keys, expected) in [
+        ("one\ntwo", "two", "jp", "one\ntwo\ntwo"),
+        ("one\ntwo", "two", "j2p", "one\ntwo\ntwo\ntwo"),
+        ("one\ntwo", "é", "jp", "one\ntwo\né"),
+        ("one\ntwo", "two\n", "jp", "one\ntwo\ntwo"),
+        ("one\ntwo", "two", "P", "two\none\ntwo"),
+        ("one\ntwo", "two", "vp", "\ntwo\nne\ntwo"),
+        ("one\ntwo", "two", "jVp", "one\ntwo"),
+        ("one\ntwo", "two", "j<C-v>p", "one\nwo\ntwo"),
+        ("one\ntwo", "two", "j<C-v>P", "one\ntwo\nwo"),
+        // The whole CRLF moves in front of the new last line.
+        ("one\r\ntwo", "two\r\n", "jp", "one\r\ntwo\r\ntwo"),
+        ("one\r\ntwo", "two\r\n", "jVp", "one\r\ntwo"),
+        ("one\r\ntwo", "two\r\n", "j<C-v>p", "one\r\nwo\r\ntwo"),
+    ] {
+        let mut h = StringHost::new(text);
+        let mut s = Session::new();
+        let mut e = EditingState::default();
+        s.registers_mut()
+            .set('"', Register::from_text(register, Shape::Line));
+        h.keys(&mut s, &mut e, keys);
+        assert_eq!(h.text, expected, "{text:?} {register:?} {keys}");
+    }
+}

@@ -73,7 +73,7 @@ impl Session {
                 },
             );
         }
-        let mut text = register.text().repeat(command.count.max(1));
+        let mut text = put_text(&register, command.count);
         let (range, cursor) = if let Some(selection) = view.selection {
             let range = selected.expect("selection range");
             let cursor = if selection.shape == Shape::Line {
@@ -85,7 +85,7 @@ impl Session {
                     && view.text.byte_at(range.end.0.saturating_sub(1)) != Some(b'\n')
                     && text.ends_with('\n')
                 {
-                    text.pop();
+                    text.truncate(text.len() - final_ending(&text, view.text).len());
                 }
                 range.start.0 + text.len() - text.trim_start_matches([' ', '\t']).len()
             } else if register.shape() == Shape::Line {
@@ -109,9 +109,7 @@ impl Session {
                 && p > 0
                 && view.text.byte_at(p - 1) != Some(b'\n')
             {
-                text.insert(0, '\n');
-                text.pop();
-                cursor += 1;
+                cursor += lead_with_line_ending(&mut text, view.text);
             }
             (TextRange::new(p, p), ByteOffset(cursor))
         } else {
@@ -201,6 +199,39 @@ impl Session {
                 register: None,
             },
         )
+    }
+}
+
+/// Repeat a register for a put. A linewise register always ends its lines, even
+/// if the host stored it without a final line ending.
+pub(super) fn put_text(register: &Register, count: usize) -> String {
+    let mut text = register.text().to_owned();
+    if register.shape() == Shape::Line && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.repeat(count.max(1))
+}
+
+/// Move the final line ending of `text` to the front, so that its lines can follow an
+/// unterminated `document`. Return the length of the ending in bytes.
+pub(super) fn lead_with_line_ending(text: &mut String, document: &dyn TextSource) -> usize {
+    let ending = final_ending(text, document);
+    text.truncate(text.len() - ending.len());
+    text.insert_str(0, ending);
+    ending.len()
+}
+
+/// Return the ending of the last line in `text`, which goes at the end of an unterminated
+/// `document`. Yanking a final line that ends in a bare carriage return adds only a line
+/// feed, so in such a document the carriage return is text and not half of a CRLF.
+fn final_ending(text: &str, document: &dyn TextSource) -> &'static str {
+    let bare_return = document.byte_at(document.len_bytes().saturating_sub(1)) == Some(b'\r');
+    if text.ends_with("\r\n") && !bare_return {
+        "\r\n"
+    } else if text.ends_with('\n') {
+        "\n"
+    } else {
+        ""
     }
 }
 
