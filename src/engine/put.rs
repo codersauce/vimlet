@@ -74,6 +74,7 @@ impl Session {
             );
         }
         let mut text = put_text(&register, command.count);
+        let indent = indent(&text);
         let (range, cursor) = if let Some(selection) = view.selection {
             let range = selected.expect("selection range");
             let cursor = if selection.shape == Shape::Line {
@@ -87,10 +88,10 @@ impl Session {
                 {
                     text.truncate(text.len() - final_ending(&text, view.text).len());
                 }
-                range.start.0 + text.len() - text.trim_start_matches([' ', '\t']).len()
+                range.start.0 + indent
             } else if register.shape() == Shape::Line {
                 text.insert(0, '\n');
-                range.start.0 + 1
+                range.start.0 + 1 + indent
             } else if text.contains('\n') {
                 range.start.0
             } else {
@@ -103,7 +104,7 @@ impl Session {
             } else {
                 view.text.next_line(view.cursor.0)
             };
-            let mut cursor = p;
+            let mut cursor = p + indent;
             if !before
                 && p == view.text.len_bytes()
                 && p > 0
@@ -210,6 +211,14 @@ pub(super) fn put_text(register: &Register, count: usize) -> String {
         text.push('\n');
     }
     text.repeat(count.max(1))
+}
+
+/// Return the byte offset of the first nonblank in the first line, where Neovim leaves
+/// the cursor after putting lines. In a blank line this is its last character.
+pub(super) fn indent(text: &str) -> usize {
+    let line = &text[..text.line_end(0)];
+    let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
+    indent.min(line.prev_grapheme(line.len()))
 }
 
 /// Move the final line ending of `text` to the front, so that its lines can follow an

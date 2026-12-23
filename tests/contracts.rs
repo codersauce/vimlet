@@ -774,3 +774,28 @@ fn a_carriage_return_inside_a_line_is_ordinary_text() {
         );
     }
 }
+
+#[test]
+fn linewise_put_leaves_the_cursor_on_the_first_nonblank() {
+    for (text, keys, expected, cursor) in [
+        ("  one\ntwo", "yyp", "  one\n  one\ntwo", 8),
+        ("  one\ntwo", "yyP", "  one\n  one\ntwo", 2),
+        ("  one\ntwo", "ddp", "two\n  one", 6),
+        ("\t one\ntwo", "yy2p", "\t one\n\t one\n\t one\ntwo", 8),
+        ("  one\r\ntwo", "ddp", "two\r\n  one", 7),
+        // A blank line has no nonblank, so the cursor stops on its last character.
+        ("   \ntwo", "yyp", "   \n   \ntwo", 6),
+        ("   \ntwo", "yyjp", "   \ntwo\n   ", 10),
+        ("   \ntwo", "yyjVp", "   \n   ", 6),
+        ("  one\ntwo", "yyjvp", "  one\n\n  one\nwo", 9),
+        ("  one\ntwo", "yyjl<C-v>p", "  one\nto\n  one", 11),
+        ("  one\ntwo", "yyj<C-v>P", "  one\n  one\nwo", 8),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+}

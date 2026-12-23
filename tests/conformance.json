@@ -2340,5 +2340,50 @@
     "name": "sentence continues after a carriage return",
     "text": "one.\rtwo. three",
     "keys": ")"
+  },
+  {
+    "name": "put an indented line below",
+    "text": "  one\ntwo",
+    "keys": "yyp"
+  },
+  {
+    "name": "put an indented line above",
+    "text": "  one\ntwo",
+    "keys": "yyP"
+  },
+  {
+    "name": "move an indented line to the end",
+    "text": "  one\ntwo",
+    "keys": "ddp"
+  },
+  {
+    "name": "put counted tab-indented lines",
+    "text": "\t one\ntwo",
+    "keys": "yy2p"
+  },
+  {
+    "name": "put a blank line",
+    "text": "   \ntwo",
+    "keys": "yyjp"
+  },
+  {
+    "name": "put a blank line over a visual line",
+    "text": "   \ntwo",
+    "keys": "yyjVp"
+  },
+  {
+    "name": "put an indented line over a visual character",
+    "text": "  one\ntwo",
+    "keys": "yyjvp"
+  },
+  {
+    "name": "put an indented line below a visual block",
+    "text": "  one\ntwo",
+    "keys": "yyjl<C-v>p"
+  },
+  {
+    "name": "put an indented line above a visual block",
+    "text": "  one\ntwo",
+    "keys": "yyj<C-v>P"
   }
 ]

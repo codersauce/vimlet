@@ -1,5 +1,5 @@
 //! Resolve operator ranges and issue transactions.
-use super::put::{lead_with_line_ending, put_text};
+use super::put::{indent, lead_with_line_ending, put_text};
 use super::visual::visual_extent;
 use super::{
     normalized_register, transform_block_positions, Action, AppliedEdit, BlockInsertion,
@@ -215,7 +215,8 @@ impl Session {
                     let offset = view.text.next_line(last.end.0);
                     let removed: usize = range.ranges.iter().map(|r| r.end.0 - r.start.0).sum();
                     let mut text = put_text(&register, command.count);
-                    cursor = ByteOffset(offset - removed);
+                    let indent = indent(&text);
+                    cursor = ByteOffset(offset - removed + indent);
                     if offset == view.text.len_bytes()
                         && view.text.byte_at(offset.saturating_sub(1)) != Some(b'\n')
                     {
@@ -223,7 +224,7 @@ impl Session {
                     }
                     if before {
                         let offset = view.text.line_start(range.ranges[0].start.0);
-                        cursor = ByteOffset(offset);
+                        cursor = ByteOffset(offset + indent);
                         replacements.insert(
                             0,
                             Replacement {
