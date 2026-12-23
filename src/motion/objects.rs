@@ -118,7 +118,9 @@ impl MotionResolver<'_> {
         for index in 0..count.max(1) {
             let mut p = search;
             let mut depth = 0usize;
-            if self.head(p) == Some(close) {
+            // Only the cursor can sit on the wanted pair's own closer. Further out, a closer
+            // belongs to a sibling pair that the scan has to step over.
+            if index == 0 && self.head(p) == Some(close) {
                 if p == 0 {
                     return None;
                 }

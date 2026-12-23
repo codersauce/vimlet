@@ -2239,5 +2239,41 @@
     "name": "macro joined edits preserve the normal cursor",
     "text": "abc",
     "keys": "qa$xiX<Esc>q@a"
+  },
+  {
+    "name": "inner outer parentheses around touching pairs",
+    "text": "((a)(b))",
+    "keys": "d2i(",
+    "cursor": 5
+  },
+  {
+    "name": "around outer parentheses around touching pairs",
+    "text": "((a)(b))",
+    "keys": "d2a(",
+    "cursor": 5
+  },
+  {
+    "name": "inner outer brackets around touching pairs",
+    "text": "[[a][b]]",
+    "keys": "d2i[",
+    "cursor": 5
+  },
+  {
+    "name": "around outer braces around touching pairs",
+    "text": "{{a}{b}}",
+    "keys": "d2a{",
+    "cursor": 5
+  },
+  {
+    "name": "inner outer angles around touching pairs",
+    "text": "<<a><b>>",
+    "keys": "d2i<",
+    "cursor": 5
+  },
+  {
+    "name": "touching pairs without a third level",
+    "text": "((a)(b))",
+    "keys": "d3i(",
+    "cursor": 5
   }
 ]

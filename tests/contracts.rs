@@ -695,3 +695,27 @@ fn linewise_put_after_an_unterminated_line_keeps_every_character() {
         assert_eq!(h.text, expected, "{text:?} {register:?} {keys}");
     }
 }
+
+#[test]
+fn counted_delimiter_objects_reach_the_pair_around_touching_pairs() {
+    for (text, cursor, keys, expected) in [
+        ("((a)(b))", 5, "d2i(", "()"),
+        ("((a)(b))", 5, "d2a(", ""),
+        ("((a)(b))", 6, "d2i(", "()"),
+        ("((a)(b))", 2, "d2i(", "()"),
+        ("((a)(b))", 5, "d3i(", "((a)(b))"),
+        ("(((a)(b))(c))", 6, "d2a(", "((c))"),
+        ("(((a)(b))(c))", 6, "d3i(", "()"),
+        ("[[a][b]]", 5, "d2i[", "[]"),
+        ("[[a][b]]", 5, "d2a[", ""),
+        ("{{a}{b}}", 5, "d2i{", "{}"),
+        ("{{a}{b}}", 5, "d2a{", ""),
+        ("<<a><b>>", 5, "d2i<", "<>"),
+        ("<<a><b>>", 5, "d2a<", ""),
+    ] {
+        let mut h = StringHost::new(text);
+        h.cursor = ByteOffset(cursor);
+        h.keys(&mut Session::new(), &mut EditingState::default(), keys);
+        assert_eq!(h.text, expected, "{text} at {cursor}: {keys}");
+    }
+}
