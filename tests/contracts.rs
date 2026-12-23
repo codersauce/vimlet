@@ -834,3 +834,54 @@ fn put_before_a_visual_block_goes_below_when_nothing_follows_the_block() {
         );
     }
 }
+
+#[test]
+fn toggle_case_moves_past_letters_that_change_length() {
+    for (text, keys, expected, cursor) in [
+        ("Ⱥb", "~", "ⱥb", 3),
+        ("Ⱥbc", "2~", "ⱥBc", 4),
+        ("Ⱥb\ncd", "~", "ⱥb\ncd", 3),
+        ("ⱥbc", "~", "Ⱥbc", 2),
+        ("aⱥb", "2~", "AȺb", 3),
+        // The cursor stays on the last character of the line.
+        ("Ⱥ", "~", "ⱥ", 0),
+        ("aȺ", "2~", "Aⱥ", 1),
+        ("aȺ\ncd", "9~", "Aⱥ\ncd", 1),
+        ("aȺ bȺ", "2~w.", "Aⱥ Bⱥ", 6),
+        // Repeating a Visual toggle stays at the start, as the toggle itself does.
+        ("aȺ bȺ c", "vl~w.", "Aⱥ Bⱥ c", 5),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+    // Letters whose other case is more than one character.
+    for (text, expected, cursor) in [
+        ("ŉx", "ʼNx", 3),
+        ("İx", "i\u{307}x", 3),
+        ("İ", "i\u{307}", 0),
+    ] {
+        let mut h = StringHost::new(text);
+        let step = Session::new().handle(
+            &mut EditingState::default(),
+            Input::key(Key::Char('~')),
+            h.view(),
+        );
+        let Step::HostOperation(operation) = step else {
+            panic!("expected an edit")
+        };
+        let OperationKind::Edit {
+            cursor: planned, ..
+        } = operation.kind
+        else {
+            panic!("expected an edit")
+        };
+        // Hosts must not have to repair the requested position.
+        assert_eq!(planned, ByteOffset(cursor), "{text}");
+        h.execute(operation);
+        assert_eq!((h.text.as_str(), h.cursor.0), (expected, cursor), "{text}");
+    }
+}

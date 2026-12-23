@@ -2420,5 +2420,30 @@
     "name": "put lines before a visual block across a tab",
     "text": "one\na\tb\nabcdefghijk",
     "keys": "yyjjlll<C-v>khP"
+  },
+  {
+    "name": "toggle a letter that gets longer",
+    "text": "Ⱥb",
+    "keys": "~"
+  },
+  {
+    "name": "toggle counted letters that get longer",
+    "text": "Ⱥbc",
+    "keys": "2~"
+  },
+  {
+    "name": "toggle a letter that gets shorter",
+    "text": "ⱥbc",
+    "keys": "~"
+  },
+  {
+    "name": "toggle a longer letter at the end of a line",
+    "text": "aȺ\ncd",
+    "keys": "9~"
+  },
+  {
+    "name": "repeat a visual toggle",
+    "text": "ab cd ef",
+    "keys": "vl~w."
   }
 ]

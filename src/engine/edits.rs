@@ -7,7 +7,7 @@ use super::{
     EngineError, Mode, OperationKind, Operator, PlannedEdit, Replacement, ResolvedRange, Selection,
     Session, Shape, Step, TargetRequest, Transaction,
 };
-use crate::{Motion, MotionResolver};
+use crate::{Motion, MotionResolver, TextSource};
 
 impl Session {
     pub(super) fn resolved_command(
@@ -403,9 +403,6 @@ impl Session {
         if case && shape == Shape::Line {
             cursor = ByteOffset(resolver.first_non_blank(cursor.0));
         }
-        if case && !state.mode.is_visual() && matches!(command.action, Action::ToggleCase) {
-            cursor = range.ranges[0].end;
-        }
         if matches!(operator, Operator::Delete | Operator::Change) && !rows.is_empty() {
             cursor.0 += rows[0].before;
         }
@@ -476,6 +473,22 @@ impl Session {
         }
         if mode == Mode::Normal && cursor.0 == view.text.len_bytes() {
             cursor = ByteOffset(resolver.normal_cursor(cursor.0));
+        }
+        // Repeating a Visual `~` leaves the cursor at the start, as `~` in Visual mode does.
+        let visual = state.mode.is_visual()
+            || state.replay_tail.is_some()
+                && self
+                    .last_change
+                    .as_ref()
+                    .is_some_and(|r| r.visual.is_some());
+        if !visual && matches!(command.action, Action::ToggleCase) {
+            // Changing case can change the length, so measure the new text.
+            let text = replacements[0].text.as_str();
+            cursor.0 += if resolver.at_line_end(range.ranges[0].end.0) {
+                text.prev_grapheme(text.len())
+            } else {
+                text.len()
+            };
         }
         self.edit(
             state,
