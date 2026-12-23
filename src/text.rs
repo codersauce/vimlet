@@ -98,6 +98,7 @@ pub trait TextSource {
     }
 
     /// End before LF or CRLF, with no synthetic trailing newline.
+    /// A carriage return anywhere else, including at EOF, is part of the line.
     fn line_end(&self, byte: usize) -> usize {
         let mut pos = byte;
         let end = loop {
@@ -110,7 +111,7 @@ pub trait TextSource {
             }
             pos = base + s.len();
         };
-        if end > 0 && self.byte_at(end - 1) == Some(b'\r') {
+        if end > 0 && end < self.len_bytes() && self.byte_at(end - 1) == Some(b'\r') {
             end - 1
         } else {
             end

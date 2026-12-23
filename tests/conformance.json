@@ -2239,5 +2239,226 @@
     "name": "macro joined edits preserve the normal cursor",
     "text": "abc",
     "keys": "qa$xiX<Esc>q@a"
+  },
+  {
+    "name": "inner outer parentheses around touching pairs",
+    "text": "((a)(b))",
+    "keys": "d2i(",
+    "cursor": 5
+  },
+  {
+    "name": "around outer parentheses around touching pairs",
+    "text": "((a)(b))",
+    "keys": "d2a(",
+    "cursor": 5
+  },
+  {
+    "name": "inner outer brackets around touching pairs",
+    "text": "[[a][b]]",
+    "keys": "d2i[",
+    "cursor": 5
+  },
+  {
+    "name": "around outer braces around touching pairs",
+    "text": "{{a}{b}}",
+    "keys": "d2a{",
+    "cursor": 5
+  },
+  {
+    "name": "inner outer angles around touching pairs",
+    "text": "<<a><b>>",
+    "keys": "d2i<",
+    "cursor": 5
+  },
+  {
+    "name": "touching pairs without a third level",
+    "text": "((a)(b))",
+    "keys": "d3i(",
+    "cursor": 5
+  },
+  {
+    "name": "end of line on a final carriage return",
+    "text": "ab\r",
+    "keys": "$"
+  },
+  {
+    "name": "delete to end includes a final carriage return",
+    "text": "ab\r",
+    "keys": "D"
+  },
+  {
+    "name": "append after a final carriage return",
+    "text": "ab\r",
+    "keys": "A!<Esc>"
+  },
+  {
+    "name": "delete a final carriage return",
+    "text": "ab\r",
+    "keys": "$x"
+  },
+  {
+    "name": "right onto a carriage return",
+    "text": "a\rbc",
+    "keys": "l"
+  },
+  {
+    "name": "right past a carriage return",
+    "text": "a\rbc",
+    "keys": "ll"
+  },
+  {
+    "name": "left past a carriage return",
+    "text": "a\rbc",
+    "keys": "$3h"
+  },
+  {
+    "name": "delete right through a carriage return",
+    "text": "a\rbc",
+    "keys": "d2l"
+  },
+  {
+    "name": "word stops at a carriage return",
+    "text": "a\rbc",
+    "keys": "w"
+  },
+  {
+    "name": "around word before a carriage return",
+    "text": "a\rbc",
+    "keys": "daw"
+  },
+  {
+    "name": "visual replace a carriage return",
+    "text": "a\rbc",
+    "keys": "v$rx"
+  },
+  {
+    "name": "first nonblank is a carriage return",
+    "text": "\rbc",
+    "keys": "$^"
+  },
+  {
+    "name": "sentence continues after a carriage return",
+    "text": "one.\rtwo. three",
+    "keys": ")"
+  },
+  {
+    "name": "put an indented line below",
+    "text": "  one\ntwo",
+    "keys": "yyp"
+  },
+  {
+    "name": "put an indented line above",
+    "text": "  one\ntwo",
+    "keys": "yyP"
+  },
+  {
+    "name": "move an indented line to the end",
+    "text": "  one\ntwo",
+    "keys": "ddp"
+  },
+  {
+    "name": "put counted tab-indented lines",
+    "text": "\t one\ntwo",
+    "keys": "yy2p"
+  },
+  {
+    "name": "put a blank line",
+    "text": "   \ntwo",
+    "keys": "yyjp"
+  },
+  {
+    "name": "put a blank line over a visual line",
+    "text": "   \ntwo",
+    "keys": "yyjVp"
+  },
+  {
+    "name": "put an indented line over a visual character",
+    "text": "  one\ntwo",
+    "keys": "yyjvp"
+  },
+  {
+    "name": "put an indented line below a visual block",
+    "text": "  one\ntwo",
+    "keys": "yyjl<C-v>p"
+  },
+  {
+    "name": "put an indented line above a visual block",
+    "text": "  one\ntwo",
+    "keys": "yyj<C-v>P"
+  },
+  {
+    "name": "put lines before a visual block at the end of a line",
+    "text": "one\ntwo\n",
+    "keys": "yyj$<C-v>P"
+  },
+  {
+    "name": "put lines before a visual block at the end of the document",
+    "text": "one\ntwo",
+    "keys": "yyj$<C-v>P"
+  },
+  {
+    "name": "put lines below the first row of a visual block",
+    "text": "one\ntwo\nthree\nfour",
+    "keys": "yyjll<C-v>jP"
+  },
+  {
+    "name": "put lines above a visual block with text after its first row",
+    "text": "one\nthree\ntwo",
+    "keys": "yyjll<C-v>jP"
+  },
+  {
+    "name": "put lines below a first row too short for the visual block",
+    "text": "one\na\nabcd",
+    "keys": "yyjjlll<C-v>kP"
+  },
+  {
+    "name": "put lines above a visual block that takes the whole first row",
+    "text": "one\na\nb",
+    "keys": "yyj<C-v>P"
+  },
+  {
+    "name": "put lines before a visual block across a tab",
+    "text": "one\na\tb\nabcdefghijk",
+    "keys": "yyjjlll<C-v>khP"
+  },
+  {
+    "name": "toggle a letter that gets longer",
+    "text": "Ⱥb",
+    "keys": "~"
+  },
+  {
+    "name": "toggle counted letters that get longer",
+    "text": "Ⱥbc",
+    "keys": "2~"
+  },
+  {
+    "name": "toggle a letter that gets shorter",
+    "text": "ⱥbc",
+    "keys": "~"
+  },
+  {
+    "name": "toggle a longer letter at the end of a line",
+    "text": "aȺ\ncd",
+    "keys": "9~"
+  },
+  {
+    "name": "repeat a visual toggle",
+    "text": "ab cd ef",
+    "keys": "vl~w."
+  },
+  {
+    "name": "change a line that starts with a carriage return",
+    "text": "\ra\n\r",
+    "keys": "cc!<Esc>"
+  },
+  {
+    "name": "change an indented line with a carriage return",
+    "text": "  \ra\nb",
+    "keys": "cc!<Esc>"
+  },
+  {
+    "name": "insert before a leading carriage return",
+    "text": "\ra\nb",
+    "keys": "I!<Esc>"
   }
 ]

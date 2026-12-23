@@ -667,3 +667,242 @@ fn dot_replays_a_host_insert_edit_in_the_same_insertion() {
     }
     panic!("dot ended before the host edit");
 }
+
+#[test]
+fn linewise_put_after_an_unterminated_line_keeps_every_character() {
+    // Hosts can store a linewise register without a final line ending.
+    for (text, register, keys, expected) in [
+        ("one\ntwo", "two", "jp", "one\ntwo\ntwo"),
+        ("one\ntwo", "two", "j2p", "one\ntwo\ntwo\ntwo"),
+        ("one\ntwo", "é", "jp", "one\ntwo\né"),
+        ("one\ntwo", "two\n", "jp", "one\ntwo\ntwo"),
+        ("one\ntwo", "two", "P", "two\none\ntwo"),
+        ("one\ntwo", "two", "vp", "\ntwo\nne\ntwo"),
+        ("one\ntwo", "two", "jVp", "one\ntwo"),
+        ("one\ntwo", "two", "j<C-v>p", "one\nwo\ntwo"),
+        ("one\ntwo", "two", "j<C-v>P", "one\ntwo\nwo"),
+        // The whole CRLF moves in front of the new last line.
+        ("one\r\ntwo", "two\r\n", "jp", "one\r\ntwo\r\ntwo"),
+        ("one\r\ntwo", "two\r\n", "jVp", "one\r\ntwo"),
+        ("one\r\ntwo", "two\r\n", "j<C-v>p", "one\r\nwo\r\ntwo"),
+    ] {
+        let mut h = StringHost::new(text);
+        let mut s = Session::new();
+        let mut e = EditingState::default();
+        s.registers_mut()
+            .set('"', Register::from_text(register, Shape::Line));
+        h.keys(&mut s, &mut e, keys);
+        assert_eq!(h.text, expected, "{text:?} {register:?} {keys}");
+    }
+}
+
+#[test]
+fn counted_delimiter_objects_reach_the_pair_around_touching_pairs() {
+    for (text, cursor, keys, expected) in [
+        ("((a)(b))", 5, "d2i(", "()"),
+        ("((a)(b))", 5, "d2a(", ""),
+        ("((a)(b))", 6, "d2i(", "()"),
+        ("((a)(b))", 2, "d2i(", "()"),
+        ("((a)(b))", 5, "d3i(", "((a)(b))"),
+        ("(((a)(b))(c))", 6, "d2a(", "((c))"),
+        ("(((a)(b))(c))", 6, "d3i(", "()"),
+        ("[[a][b]]", 5, "d2i[", "[]"),
+        ("[[a][b]]", 5, "d2a[", ""),
+        ("{{a}{b}}", 5, "d2i{", "{}"),
+        ("{{a}{b}}", 5, "d2a{", ""),
+        ("<<a><b>>", 5, "d2i<", "<>"),
+        ("<<a><b>>", 5, "d2a<", ""),
+    ] {
+        let mut h = StringHost::new(text);
+        h.cursor = ByteOffset(cursor);
+        h.keys(&mut Session::new(), &mut EditingState::default(), keys);
+        assert_eq!(h.text, expected, "{text} at {cursor}: {keys}");
+    }
+}
+
+#[test]
+fn a_carriage_return_at_the_end_of_the_document_is_text() {
+    assert_eq!((&"ab\r").line_end(0), 3);
+    assert_eq!((&"ab\r\n").line_end(0), 2);
+    assert_eq!((&"ab\r\r\n").line_end(0), 3);
+    for (text, keys, expected, cursor) in [
+        ("ab\r", "$", "ab\r", 2),
+        ("ab\r", "D", "", 0),
+        ("ab\r", "A!<Esc>", "ab\r!", 3),
+        ("ab\r", "$x", "ab", 1),
+        ("one\nab\r", "jdd", "one", 0),
+        ("ab\r", "yyp", "ab\r\nab\r", 4),
+        ("ab\r\rab\r", "yyVp", "ab\r\rab\r", 0),
+        ("ab\r\n", "$", "ab\r\n", 1),
+        ("ab\r\n", "D", "\r\n", 0),
+        ("ab\r\n", "A!<Esc>", "ab!\r\n", 2),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+}
+
+#[test]
+fn a_carriage_return_inside_a_line_is_ordinary_text() {
+    for (text, keys, expected, cursor) in [
+        ("a\rbc", "l", "a\rbc", 1),
+        ("a\rbc", "ll", "a\rbc", 2),
+        ("a\rbc", "$hh", "a\rbc", 1),
+        ("a\rbc", "$3h", "a\rbc", 0),
+        ("a\rbc", "d2l", "bc", 0),
+        ("a\rbc", "w", "a\rbc", 1),
+        ("a\rbc", "daw", "\rbc", 0),
+        ("a\rbc", "v$rx", "xxxx", 0),
+        ("\rbc", "$^", "\rbc", 0),
+        ("one.\rtwo. three", ")", "one.\rtwo. three", 10),
+        // A CRLF stays one line ending, also after another carriage return.
+        ("a\r\nbc", "ll", "a\r\nbc", 0),
+        ("a\r\r\nbc", "ll", "a\r\r\nbc", 1),
+        ("a\r\nbc", "vjrx", "x\r\nxc", 0),
+        ("a\r\n\r\nbc", "w", "a\r\n\r\nbc", 3),
+        ("one.\r\ntwo.", ")", "one.\r\ntwo.", 6),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+}
+
+#[test]
+fn a_leading_carriage_return_is_not_indentation() {
+    for (text, keys, expected, cursor) in [
+        // Keeping it as indentation would join it to the line feed as a CRLF.
+        ("\ra\n\r", "cc!<Esc>", "!\n\r", 0),
+        ("\ra\nb", "S!<Esc>", "!\nb", 0),
+        ("\ra\nb", "Vc!<Esc>", "!\nb", 0),
+        ("\ra", "cc!<Esc>", "!", 0),
+        ("  \ra\nb", "cc!<Esc>", "  !\nb", 2),
+        ("\ra\nb", "I!<Esc>", "!\ra\nb", 0),
+        ("  a\r\nb", "cc!<Esc>", "  !\r\nb", 2),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+}
+
+#[test]
+fn linewise_put_leaves_the_cursor_on_the_first_nonblank() {
+    for (text, keys, expected, cursor) in [
+        ("  one\ntwo", "yyp", "  one\n  one\ntwo", 8),
+        ("  one\ntwo", "yyP", "  one\n  one\ntwo", 2),
+        ("  one\ntwo", "ddp", "two\n  one", 6),
+        ("\t one\ntwo", "yy2p", "\t one\n\t one\n\t one\ntwo", 8),
+        ("  one\r\ntwo", "ddp", "two\r\n  one", 7),
+        // A blank line has no nonblank, so the cursor stops on its last character.
+        ("   \ntwo", "yyp", "   \n   \ntwo", 6),
+        ("   \ntwo", "yyjp", "   \ntwo\n   ", 10),
+        ("   \ntwo", "yyjVp", "   \n   ", 6),
+        ("  one\ntwo", "yyjvp", "  one\n\n  one\nwo", 9),
+        ("  one\ntwo", "yyjl<C-v>p", "  one\nto\n  one", 11),
+        ("  one\ntwo", "yyj<C-v>P", "  one\n  one\nwo", 8),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+}
+
+#[test]
+fn put_before_a_visual_block_goes_below_when_nothing_follows_the_block() {
+    for (text, keys, expected, cursor) in [
+        ("one\ntwo\n", "yyj$<C-v>P", "one\ntw\none\n", 7),
+        ("one\ntwo", "yyj$<C-v>P", "one\ntw\none", 7),
+        ("  one\ntwo", "yyj$<C-v>2P", "  one\ntw\n  one\n  one", 11),
+        // Lines go below the first row of the block, not below the block.
+        (
+            "one\ntwo\nthree\nfour",
+            "yyjll<C-v>jP",
+            "one\ntw\none\nthee\nfour",
+            7,
+        ),
+        // Text after the first row, or no text before it, keeps the lines above.
+        ("one\nthree\ntwo", "yyjll<C-v>jP", "one\none\nthee\ntw", 4),
+        ("one\na\nb", "yyj<C-v>P", "one\none\n\nb", 4),
+        // A first row too short to reach the block also ends there.
+        ("one\na\nabcd", "yyjjlll<C-v>kP", "one\na\none\na", 6),
+        // A partly covered tab leaves spaces behind, so something still follows.
+        (
+            "one\na\tb\nabcdefghijk",
+            "yyjjlll<C-v>khP",
+            "one\none\n    b\nefghijk",
+            4,
+        ),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+}
+
+#[test]
+fn toggle_case_moves_past_letters_that_change_length() {
+    for (text, keys, expected, cursor) in [
+        ("Ⱥb", "~", "ⱥb", 3),
+        ("Ⱥbc", "2~", "ⱥBc", 4),
+        ("Ⱥb\ncd", "~", "ⱥb\ncd", 3),
+        ("ⱥbc", "~", "Ⱥbc", 2),
+        ("aⱥb", "2~", "AȺb", 3),
+        // The cursor stays on the last character of the line.
+        ("Ⱥ", "~", "ⱥ", 0),
+        ("aȺ", "2~", "Aⱥ", 1),
+        ("aȺ\ncd", "9~", "Aⱥ\ncd", 1),
+        ("aȺ bȺ", "2~w.", "Aⱥ Bⱥ", 6),
+        // Repeating a Visual toggle stays at the start, as the toggle itself does.
+        ("aȺ bȺ c", "vl~w.", "Aⱥ Bⱥ c", 5),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+    // Letters whose other case is more than one character.
+    for (text, expected, cursor) in [
+        ("ŉx", "ʼNx", 3),
+        ("İx", "i\u{307}x", 3),
+        ("İ", "i\u{307}", 0),
+    ] {
+        let mut h = StringHost::new(text);
+        let step = Session::new().handle(
+            &mut EditingState::default(),
+            Input::key(Key::Char('~')),
+            h.view(),
+        );
+        let Step::HostOperation(operation) = step else {
+            panic!("expected an edit")
+        };
+        let OperationKind::Edit {
+            cursor: planned, ..
+        } = operation.kind
+        else {
+            panic!("expected an edit")
+        };
+        // Hosts must not have to repair the requested position.
+        assert_eq!(planned, ByteOffset(cursor), "{text}");
+        h.execute(operation);
+        assert_eq!((h.text.as_str(), h.cursor.0), (expected, cursor), "{text}");
+    }
+}

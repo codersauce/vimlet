@@ -1,4 +1,5 @@
 //! Resolve operator ranges and issue transactions.
+use super::put::{indent, lead_with_line_ending, put_text};
 use super::visual::visual_extent;
 use super::{
     normalized_register, transform_block_positions, Action, AppliedEdit, BlockInsertion,
@@ -6,7 +7,7 @@ use super::{
     EngineError, Mode, OperationKind, Operator, PlannedEdit, Replacement, ResolvedRange, Selection,
     Session, Shape, Step, TargetRequest, Transaction,
 };
-use crate::{Motion, MotionResolver};
+use crate::{Motion, MotionResolver, TextSource};
 
 impl Session {
     pub(super) fn resolved_command(
@@ -100,7 +101,7 @@ impl Session {
                         let mut text = String::new();
                         let mut p = r.start.0;
                         while p < r.end.0 {
-                            if matches!(resolver.head(p), Some('\n' | '\r')) {
+                            if resolver.at_visible_line_end(p) {
                                 text.push_str(&view.text.slice(p, resolver.next(p)));
                             } else {
                                 text.push(c);
@@ -208,37 +209,6 @@ impl Session {
                         })
                         .collect()
                 };
-                let mut cursor = range.ranges[0].start;
-                if register.shape() == Shape::Line {
-                    let last = range.ranges.last().expect("nonempty block");
-                    let offset = view.text.next_line(last.end.0);
-                    let removed: usize = range.ranges.iter().map(|r| r.end.0 - r.start.0).sum();
-                    let mut text = register.text().repeat(command.count.max(1));
-                    cursor = ByteOffset(offset - removed);
-                    if offset == view.text.len_bytes()
-                        && view.text.byte_at(offset.saturating_sub(1)) != Some(b'\n')
-                    {
-                        text.insert(0, '\n');
-                        text.pop();
-                        cursor.0 += 1;
-                    }
-                    if before {
-                        let offset = view.text.line_start(range.ranges[0].start.0);
-                        cursor = ByteOffset(offset);
-                        replacements.insert(
-                            0,
-                            Replacement {
-                                range: crate::TextRange::new(offset, offset),
-                                text: register.text().repeat(command.count.max(1)),
-                            },
-                        );
-                    } else {
-                        replacements.push(Replacement {
-                            range: crate::TextRange::new(offset, offset),
-                            text,
-                        });
-                    }
-                }
                 let mut projected_rows = Vec::new();
                 if let Some(columns) = columns {
                     for (r, replacement) in range.ranges.iter().zip(&mut replacements) {
@@ -249,6 +219,43 @@ impl Session {
                         }
                         projected_rows.push((*r, row.selected));
                     }
+                }
+                let mut cursor = range.ranges[0].start;
+                if register.shape() == Shape::Line {
+                    let first = range.ranges[0];
+                    let last = range.ranges.last().expect("nonempty block");
+                    let line = view.text.line_start(first.start.0);
+                    // Neovim deletes the block before putting the lines. If the first row then
+                    // ends where the block began, the cursor steps back and P puts below it.
+                    let nothing_follows = first.start.0 > line
+                        && first.end.0 == view.text.line_end(line)
+                        && replacements[0].text.is_empty();
+                    let (index, offset) = if !before {
+                        (replacements.len(), view.text.next_line(last.end.0))
+                    } else if nothing_follows {
+                        (1, view.text.next_line(line))
+                    } else {
+                        (0, line)
+                    };
+                    let mut text = put_text(&register, command.count);
+                    cursor = ByteOffset(offset + indent(&text));
+                    for row in &replacements[..index] {
+                        cursor.0 =
+                            cursor.0 + row.text.len() - (row.range.end.0 - row.range.start.0);
+                    }
+                    if index > 0
+                        && offset == view.text.len_bytes()
+                        && view.text.byte_at(offset.saturating_sub(1)) != Some(b'\n')
+                    {
+                        cursor.0 += lead_with_line_ending(&mut text, view.text);
+                    }
+                    replacements.insert(
+                        index,
+                        Replacement {
+                            range: crate::TextRange::new(offset, offset),
+                            text,
+                        },
+                    );
                 }
                 self.edit(
                     state,
@@ -396,9 +403,6 @@ impl Session {
         if case && shape == Shape::Line {
             cursor = ByteOffset(resolver.first_non_blank(cursor.0));
         }
-        if case && !state.mode.is_visual() && matches!(command.action, Action::ToggleCase) {
-            cursor = range.ranges[0].end;
-        }
         if matches!(operator, Operator::Delete | Operator::Change) && !rows.is_empty() {
             cursor.0 += rows[0].before;
         }
@@ -469,6 +473,22 @@ impl Session {
         }
         if mode == Mode::Normal && cursor.0 == view.text.len_bytes() {
             cursor = ByteOffset(resolver.normal_cursor(cursor.0));
+        }
+        // Repeating a Visual `~` leaves the cursor at the start, as `~` in Visual mode does.
+        let visual = state.mode.is_visual()
+            || state.replay_tail.is_some()
+                && self
+                    .last_change
+                    .as_ref()
+                    .is_some_and(|r| r.visual.is_some());
+        if !visual && matches!(command.action, Action::ToggleCase) {
+            // Changing case can change the length, so measure the new text.
+            let text = replacements[0].text.as_str();
+            cursor.0 += if resolver.at_line_end(range.ranges[0].end.0) {
+                text.prev_grapheme(text.len())
+            } else {
+                text.len()
+            };
         }
         self.edit(
             state,

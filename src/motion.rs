@@ -239,12 +239,19 @@ impl<'a> MotionResolver<'a> {
         self.span(previous).map_or(previous, |s| s.start.0)
     }
 
+    /// Whether the text of a line ends at `p`. Only a line feed ends a line. A carriage
+    /// return right before it belongs to the ending, and any other is ordinary text.
     pub(crate) fn at_line_end(&self, p: usize) -> bool {
         match self.text.byte_at(p) {
             None | Some(b'\n') => true,
-            Some(b'\r') => matches!(self.text.byte_at(p + 1), None | Some(b'\n')),
+            Some(b'\r') => self.text.byte_at(p + 1) == Some(b'\n'),
             _ => false,
         }
+    }
+
+    /// Like [`Self::at_line_end`], but ignore line endings hidden inside an opaque span.
+    pub(crate) fn at_visible_line_end(&self, p: usize) -> bool {
+        self.at_line_end(p) && self.span(p).is_none()
     }
 
     pub(crate) fn next_on_line(&self, p: usize) -> usize {
@@ -265,9 +272,19 @@ impl<'a> MotionResolver<'a> {
         }
     }
 
+    /// Whether the character at `p` is whitespace. As in Neovim, a carriage return inside
+    /// a line is not.
+    pub(crate) fn whitespace_at(&self, p: usize) -> bool {
+        match self.head(p) {
+            Some('\r') => self.at_line_end(p),
+            head => head.is_some_and(char::is_whitespace),
+        }
+    }
+
     pub(crate) fn kind(&self, p: usize, big: bool) -> u8 {
         match self.head(p) {
             None => 0,
+            Some('\r') if !self.at_line_end(p) => 2 - u8::from(big),
             Some(c) if c.is_whitespace() => 0,
             Some(c) if big || c.is_alphanumeric() || c == '_' => 1,
             Some(c) if c.is_ascii_punctuation() => 2,
@@ -279,7 +296,7 @@ impl<'a> MotionResolver<'a> {
     pub fn first_non_blank(&self, p: usize) -> usize {
         let mut p = self.text.line_start(p);
         let end = self.text.line_end(p);
-        while p < end && self.head(p).is_some_and(char::is_whitespace) {
+        while p < end && self.whitespace_at(p) {
             p = self.next(p);
         }
         p
@@ -299,14 +316,14 @@ impl<'a> MotionResolver<'a> {
             }
         }
         let p = self.span(p).map_or(p, |s| s.start.0);
-        if p < self.text.len_bytes() && !matches!(self.head(p), Some('\n' | '\r')) {
+        if !self.at_visible_line_end(p) {
             return p;
         }
         if p == 0 {
             return 0;
         }
         let previous = self.previous(p);
-        if matches!(self.head(previous), Some('\n' | '\r')) {
+        if self.at_visible_line_end(previous) {
             p
         } else {
             previous
@@ -367,7 +384,7 @@ impl<'a> MotionResolver<'a> {
                         break;
                     }
                     let previous = self.previous(p);
-                    if matches!(self.head(previous), Some('\n' | '\r')) {
+                    if self.at_visible_line_end(previous) {
                         break;
                     }
                     p = previous;
@@ -375,12 +392,11 @@ impl<'a> MotionResolver<'a> {
             }
             Motion::Right => {
                 for _ in 0..n {
-                    if matches!(self.head(p), None | Some('\n' | '\r')) {
+                    if self.at_visible_line_end(p) {
                         break;
                     }
                     let next = self.next(p);
-                    if next >= self.text.len_bytes() || matches!(self.head(next), Some('\n' | '\r'))
-                    {
+                    if self.at_visible_line_end(next) {
                         break;
                     }
                     p = next;
@@ -589,7 +605,7 @@ impl<'a> MotionResolver<'a> {
                     // An empty line is a word boundary. Do not skip over it.
                     if p < len
                         && (p == 0 || self.text.byte_at(p - 1) == Some(b'\n'))
-                        && matches!(self.head(p), Some('\n' | '\r') | None)
+                        && self.at_visible_line_end(p)
                     {
                         p = self.next(p);
                     } else {
@@ -602,7 +618,7 @@ impl<'a> MotionResolver<'a> {
                     }
                     while p < len && self.kind(p, big) == 0 {
                         if (p == 0 || self.text.byte_at(p - 1) == Some(b'\n'))
-                            && matches!(self.head(p), Some('\n' | '\r') | None)
+                            && self.at_visible_line_end(p)
                         {
                             break;
                         }
@@ -630,7 +646,7 @@ impl<'a> MotionResolver<'a> {
         if motion == Motion::Right {
             let mut end = self.cursor;
             for _ in 0..count.max(1) {
-                if matches!(self.head(end), None | Some('\n' | '\r')) {
+                if self.at_visible_line_end(end) {
                     break;
                 }
                 end = self.next(end);
