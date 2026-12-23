@@ -799,3 +799,38 @@ fn linewise_put_leaves_the_cursor_on_the_first_nonblank() {
         );
     }
 }
+
+#[test]
+fn put_before_a_visual_block_goes_below_when_nothing_follows_the_block() {
+    for (text, keys, expected, cursor) in [
+        ("one\ntwo\n", "yyj$<C-v>P", "one\ntw\none\n", 7),
+        ("one\ntwo", "yyj$<C-v>P", "one\ntw\none", 7),
+        ("  one\ntwo", "yyj$<C-v>2P", "  one\ntw\n  one\n  one", 11),
+        // Lines go below the first row of the block, not below the block.
+        (
+            "one\ntwo\nthree\nfour",
+            "yyjll<C-v>jP",
+            "one\ntw\none\nthee\nfour",
+            7,
+        ),
+        // Text after the first row, or no text before it, keeps the lines above.
+        ("one\nthree\ntwo", "yyjll<C-v>jP", "one\none\nthee\ntw", 4),
+        ("one\na\nb", "yyj<C-v>P", "one\none\n\nb", 4),
+        // A first row too short to reach the block also ends there.
+        ("one\na\nabcd", "yyjjlll<C-v>kP", "one\na\none\na", 6),
+        // A partly covered tab leaves spaces behind, so something still follows.
+        (
+            "one\na\tb\nabcdefghijk",
+            "yyjjlll<C-v>khP",
+            "one\none\n    b\nefghijk",
+            4,
+        ),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+}

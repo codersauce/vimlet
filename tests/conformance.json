@@ -2385,5 +2385,40 @@
     "name": "put an indented line above a visual block",
     "text": "  one\ntwo",
     "keys": "yyj<C-v>P"
+  },
+  {
+    "name": "put lines before a visual block at the end of a line",
+    "text": "one\ntwo\n",
+    "keys": "yyj$<C-v>P"
+  },
+  {
+    "name": "put lines before a visual block at the end of the document",
+    "text": "one\ntwo",
+    "keys": "yyj$<C-v>P"
+  },
+  {
+    "name": "put lines below the first row of a visual block",
+    "text": "one\ntwo\nthree\nfour",
+    "keys": "yyjll<C-v>jP"
+  },
+  {
+    "name": "put lines above a visual block with text after its first row",
+    "text": "one\nthree\ntwo",
+    "keys": "yyjll<C-v>jP"
+  },
+  {
+    "name": "put lines below a first row too short for the visual block",
+    "text": "one\na\nabcd",
+    "keys": "yyjjlll<C-v>kP"
+  },
+  {
+    "name": "put lines above a visual block that takes the whole first row",
+    "text": "one\na\nb",
+    "keys": "yyj<C-v>P"
+  },
+  {
+    "name": "put lines before a visual block across a tab",
+    "text": "one\na\tb\nabcdefghijk",
+    "keys": "yyjjlll<C-v>khP"
   }
 ]

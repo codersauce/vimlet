@@ -209,36 +209,6 @@ impl Session {
                         })
                         .collect()
                 };
-                let mut cursor = range.ranges[0].start;
-                if register.shape() == Shape::Line {
-                    let last = range.ranges.last().expect("nonempty block");
-                    let offset = view.text.next_line(last.end.0);
-                    let removed: usize = range.ranges.iter().map(|r| r.end.0 - r.start.0).sum();
-                    let mut text = put_text(&register, command.count);
-                    let indent = indent(&text);
-                    cursor = ByteOffset(offset - removed + indent);
-                    if offset == view.text.len_bytes()
-                        && view.text.byte_at(offset.saturating_sub(1)) != Some(b'\n')
-                    {
-                        cursor.0 += lead_with_line_ending(&mut text, view.text);
-                    }
-                    if before {
-                        let offset = view.text.line_start(range.ranges[0].start.0);
-                        cursor = ByteOffset(offset + indent);
-                        replacements.insert(
-                            0,
-                            Replacement {
-                                range: crate::TextRange::new(offset, offset),
-                                text: put_text(&register, command.count),
-                            },
-                        );
-                    } else {
-                        replacements.push(Replacement {
-                            range: crate::TextRange::new(offset, offset),
-                            text,
-                        });
-                    }
-                }
                 let mut projected_rows = Vec::new();
                 if let Some(columns) = columns {
                     for (r, replacement) in range.ranges.iter().zip(&mut replacements) {
@@ -249,6 +219,43 @@ impl Session {
                         }
                         projected_rows.push((*r, row.selected));
                     }
+                }
+                let mut cursor = range.ranges[0].start;
+                if register.shape() == Shape::Line {
+                    let first = range.ranges[0];
+                    let last = range.ranges.last().expect("nonempty block");
+                    let line = view.text.line_start(first.start.0);
+                    // Neovim deletes the block before putting the lines. If the first row then
+                    // ends where the block began, the cursor steps back and P puts below it.
+                    let nothing_follows = first.start.0 > line
+                        && first.end.0 == view.text.line_end(line)
+                        && replacements[0].text.is_empty();
+                    let (index, offset) = if !before {
+                        (replacements.len(), view.text.next_line(last.end.0))
+                    } else if nothing_follows {
+                        (1, view.text.next_line(line))
+                    } else {
+                        (0, line)
+                    };
+                    let mut text = put_text(&register, command.count);
+                    cursor = ByteOffset(offset + indent(&text));
+                    for row in &replacements[..index] {
+                        cursor.0 =
+                            cursor.0 + row.text.len() - (row.range.end.0 - row.range.start.0);
+                    }
+                    if index > 0
+                        && offset == view.text.len_bytes()
+                        && view.text.byte_at(offset.saturating_sub(1)) != Some(b'\n')
+                    {
+                        cursor.0 += lead_with_line_ending(&mut text, view.text);
+                    }
+                    replacements.insert(
+                        index,
+                        Replacement {
+                            range: crate::TextRange::new(offset, offset),
+                            text,
+                        },
+                    );
                 }
                 self.edit(
                     state,
