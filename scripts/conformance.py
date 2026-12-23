@@ -27,6 +27,8 @@ vim.o.startofline = true
 vim.o.whichwrap = 'b,s'
 vim.o.joinspaces = false
 vim.o.clipboard = ''
+-- A carriage return in a case is text. Do not detect a DOS file.
+vim.o.fileformats = 'unix'
 local input_path = vim.fn.getcwd() .. '/input.txt'
 vim.fn.writefile(vim.split(case.text, '\\n', {plain=true}), input_path)
 vim.cmd('edit! ' .. vim.fn.fnameescape(input_path))

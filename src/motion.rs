@@ -239,12 +239,19 @@ impl<'a> MotionResolver<'a> {
         self.span(previous).map_or(previous, |s| s.start.0)
     }
 
+    /// Whether the text of a line ends at `p`. Only a line feed ends a line. A carriage
+    /// return right before it belongs to the ending, and any other is ordinary text.
     pub(crate) fn at_line_end(&self, p: usize) -> bool {
         match self.text.byte_at(p) {
             None | Some(b'\n') => true,
-            Some(b'\r') => matches!(self.text.byte_at(p + 1), None | Some(b'\n')),
+            Some(b'\r') => self.text.byte_at(p + 1) == Some(b'\n'),
             _ => false,
         }
+    }
+
+    /// Like [`Self::at_line_end`], but ignore line endings hidden inside an opaque span.
+    pub(crate) fn at_visible_line_end(&self, p: usize) -> bool {
+        self.at_line_end(p) && self.span(p).is_none()
     }
 
     pub(crate) fn next_on_line(&self, p: usize) -> usize {
@@ -299,14 +306,14 @@ impl<'a> MotionResolver<'a> {
             }
         }
         let p = self.span(p).map_or(p, |s| s.start.0);
-        if p < self.text.len_bytes() && !matches!(self.head(p), Some('\n' | '\r')) {
+        if !self.at_visible_line_end(p) {
             return p;
         }
         if p == 0 {
             return 0;
         }
         let previous = self.previous(p);
-        if matches!(self.head(previous), Some('\n' | '\r')) {
+        if self.at_visible_line_end(previous) {
             p
         } else {
             previous

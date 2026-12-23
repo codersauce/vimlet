@@ -719,3 +719,29 @@ fn counted_delimiter_objects_reach_the_pair_around_touching_pairs() {
         assert_eq!(h.text, expected, "{text} at {cursor}: {keys}");
     }
 }
+
+#[test]
+fn a_carriage_return_at_the_end_of_the_document_is_text() {
+    assert_eq!((&"ab\r").line_end(0), 3);
+    assert_eq!((&"ab\r\n").line_end(0), 2);
+    assert_eq!((&"ab\r\r\n").line_end(0), 3);
+    for (text, keys, expected, cursor) in [
+        ("ab\r", "$", "ab\r", 2),
+        ("ab\r", "D", "", 0),
+        ("ab\r", "A!<Esc>", "ab\r!", 3),
+        ("ab\r", "$x", "ab", 1),
+        ("one\nab\r", "jdd", "one", 0),
+        ("ab\r", "yyp", "ab\r\nab\r", 4),
+        ("ab\r\rab\r", "yyVp", "ab\r\rab\r", 0),
+        ("ab\r\n", "$", "ab\r\n", 1),
+        ("ab\r\n", "D", "\r\n", 0),
+        ("ab\r\n", "A!<Esc>", "ab!\r\n", 2),
+    ] {
+        let (h, _, _) = run(text, keys);
+        assert_eq!(
+            (h.text.as_str(), h.cursor.0),
+            (expected, cursor),
+            "{text:?} {keys}"
+        );
+    }
+}

@@ -2275,5 +2275,25 @@
     "text": "((a)(b))",
     "keys": "d3i(",
     "cursor": 5
+  },
+  {
+    "name": "end of line on a final carriage return",
+    "text": "ab\r",
+    "keys": "$"
+  },
+  {
+    "name": "delete to end includes a final carriage return",
+    "text": "ab\r",
+    "keys": "D"
+  },
+  {
+    "name": "append after a final carriage return",
+    "text": "ab\r",
+    "keys": "A!<Esc>"
+  },
+  {
+    "name": "delete a final carriage return",
+    "text": "ab\r",
+    "keys": "$x"
   }
 ]
